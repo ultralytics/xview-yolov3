@@ -207,7 +207,7 @@ def main(opt):
         checkpoint = {
             "epoch": epoch,
             "best_loss": best_loss,
-            "model": model.state_dict(),
+            "model": (model.module if isinstance(model, nn.DataParallel) else model).state_dict(),
             "optimizer": optimizer.state_dict(),
         }
         torch.save(checkpoint, "weights/latest.pt")
