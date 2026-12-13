@@ -78,7 +78,7 @@ Monitor the training progress by observing the loss plots for bounding box regre
 
 ### Image Augmentation 📸
 
-To improve model robustness and generalization, the `datasets.py` script applies various [data augmentations](https://www.ultralytics.com/glossary/data-augmentation) to the full-resolution input images during training using OpenCV. The specific augmentations and their parameters are:
+To improve model robustness and generalization, `utils/datasets.py` applies various [data augmentations](https://www.ultralytics.com/glossary/data-augmentation) to the full-resolution input images during training using OpenCV. The specific augmentations and their parameters are:
 
 | Augmentation   | Description                               |
 | -------------- | ----------------------------------------- |
@@ -94,12 +94,10 @@ To improve model robustness and generalization, the `datasets.py` script applies
 
 # 🔍 Inference
 
-After training completes, the model checkpoints (`.pt` files) containing the learned weights are saved in the `weights/` directory. You can use the `detect.py` script to perform [inference](https://docs.ultralytics.com/modes/predict) on new or existing xView images using your trained model.
-
-For example, download the default lightweight xView weights and run detection on a directory of xView images:
+After training completes, the model checkpoints (`latest.pt`, `best.pt`) containing the learned weights are saved in the `weights/` directory. You can use the `detect.py` script to perform [inference](https://docs.ultralytics.com/modes/predict) on new or existing xView images using your trained model. `detect.py` loads `weights/xview_best_lite.pt` (the previously hosted pretrained weights are no longer available), so copy your trained checkpoint there first:
 
 ```bash
-(cd weights && bash download_weights.sh)
+cp weights/best.pt weights/xview_best_lite.pt
 python detect.py -image_folder path/to/train_images
 ```
 
@@ -111,7 +109,7 @@ The script will process the image, detect objects, draw bounding boxes, and save
 
 If you find this repository, the associated tools, or the xView dataset useful in your research or work, please consider citing the relevant sources:
 
-[![DOI](https://zenodo.org/badge/137117503.svg)](https://zenodo.org/badge/latestdoi/137117503)
+[![DOI](https://zenodo.org/badge/137117503.svg)](https://doi.org/10.5281/zenodo.2628753)
 
 For the xView dataset itself, please refer to the citation guidelines provided on the [xView Challenge website](https://challenge.xviewdataset.org/).
 

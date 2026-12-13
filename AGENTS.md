@@ -1,8 +1,6 @@
 # AGENTS.md
 
-This file provides guidance to AI coding agents (Claude Code, etc.) when working with code in this repository. CLAUDE.md is a symlink to this file.
-
-Ultralytics `xview-yolov3` (AGPL-3.0) trains a YOLOv3 object detector on the [xView](https://challenge.xviewdataset.org/) satellite imagery dataset for the xView Detection Challenge. It is a self-contained Darknet-config PyTorch implementation that predates the `ultralytics` package: models are built from `cfg/*.cfg` files rather than YAMLs, and nothing here is importable as a library — every entry point is a script run from the repo root.
+YOLOv3 training/inference scripts for the xView satellite-imagery challenge (2018-era Darknet-cfg PyTorch; not a package, no tests).
 
 ## Core Principles (CRITICAL)
 
@@ -31,27 +29,26 @@ After opening a PR:
 ## Commands
 
 ```bash
-pip3 install -U -r requirements.txt      # install (numpy, scipy, opencv-python, torch, matplotlib, tqdm, h5py)
-python train.py                          # train; edit the train_path values near the top of train.py first
-python train.py -resume 1                # resume from weights/latest.pt
-(cd weights && bash download_weights.sh) # fetch pretrained xView weights
-python detect.py -image_folder path/to/train_images
-ruff format . && ruff check --fix . # formatting is applied on PRs by Ultralytics Actions, not a repo config
+pip3 install -U -r requirements.txt
+python train.py           # set train_path near the top of main() first
+python train.py -resume 1 # resume from weights/latest.pt
+python detect.py -image_folder path/to/images
 ```
 
-- There is no test suite, no `pyproject.toml`, and no packaging. CI is limited to `format.yml` (Ultralytics Actions), `cla.yml`, and `stale.yml` — no build or test workflow runs on PRs.
-- Both scripts use single-dash argparse flags (`-cfg`, `-img_size`, `-batch_size`), not the `--flag` convention of later Ultralytics repos.
+- CI is only `format.yml` (Ultralytics Actions: Ruff, docformatter, Prettier, codespell, lychee), `cla.yml`, and `stale.yml`; nothing builds or runs the code. Smoke-test model changes with `python -c "import torch; from models import Darknet; Darknet('cfg/c60_a30symmetric.cfg', 320)(torch.zeros(1, 3, 320, 320))"`.
 
-## Architecture
+## Where to look
 
-- `models.py` — `parse_model_config()` reads a Darknet `cfg/*.cfg` file into module definitions, `create_modules()` builds them, and `Darknet` runs the forward pass with `YOLOLayer` heads. `cfg/c60_a30symmetric.cfg` (60 classes, 30 k-means anchors) is the default for both `train.py` and `detect.py`.
-- `utils/datasets.py` — `ListDataset` iterates full-resolution `.tif` images, applies a random affine to each, then crops 8 chips of `-img_size` (default 800) per image from candidate centers weighted by `xview_class_weights()`, so a default `-batch_size 8` loader step yields 64 chips that `train.py` feeds to the model 4 at a time. Labels come from the `utils/targets_c60.mat` MATLAB file; `ImageFolder` serves inference.
-- `utils/utils.py` — the shared helper module: xView class index remapping, anchor/target building, NMS, mAP, and plotting.
-- `utils/analysis.m` — the MATLAB script that generated the k-means anchors baked into the `cfg` files; it is not part of the Python pipeline.
-- `scoring/` — the official xView Challenge scorer, vendored from the Defense Innovation Unit under Apache-2.0. Keep its license header intact and prefer not to modify it.
+- Model: `models.py` (`parse_model_config` → `create_modules` → `Darknet`, `YOLOLayer` loss/metrics); architectures in `cfg/*.cfg` (default `cfg/c60_a30symmetric.cfg`, 60 classes, 30 anchors).
+- Data: `utils/datasets.py` (`ListDataset` for training, `ImageFolder` for inference); labels/sampling weights from `utils/targets_c60.mat`.
+- Helpers: `utils/utils.py` (xView class remapping, class weights, `build_targets`, NMS, AP, plotting); `utils/utils_xview.py` builds the `.mat` label file.
+- `scoring/`: the official xView scorer vendored from DIU under Apache-2.0; keep its license text and avoid edits.
+- `utils/analysis.m`: MATLAB anchor/outlier analysis, not part of the Python pipeline.
 
-## Conventions
+## Pitfalls
 
-- Every Python file starts with `# Ultralytics 🚀 AGPL-3.0 License - https://ultralytics.com/license` — Ultralytics Actions adds headers automatically; don't add or revert them manually.
-- Google-style docstrings; the Actions bot runs Ruff, docformatter, prettier (YAML/JSON/Markdown), and codespell on PRs and its output can differ from a bare local run — expect bot commits on the branch and `git pull --rebase` before pushing again.
-- No version string and no release process: weights are hosted on Google Cloud Storage and fetched by `weights/download_weights.sh`, so there is nothing to publish or bump.
+- Scripts use single-dash argparse flags (`-img_size`, `-batch_size`). `-resume` has no `type` and `-plot_flag`/`-secondary_classifier` use `type=bool`, so any non-empty value (including `0`) is truthy.
+- Paths are hard-coded: `train.py`/`detect.py` pick data paths by `sys.platform` (macOS vs Linux), and `detect.py` loads `weights/xview_best_lite.pt`, forces CPU (`cuda = False`), and `rm -rf`s `-output_folder` (and `<output_folder>_img`) on start.
+- `ListDataset` reads `<path>/<n>.tif` for image numbers sampled from the `.mat` file, crops 8 chips per image, so a `-batch_size 8` step yields 64 chips that `train.py` feeds to the model 4 at a time.
+- Class indices: xView IDs 11–94 are remapped to 0–59 by `xview_classes2indices`; the 60-class count is hard-coded in `train.py` and the dataset.
+- No version, release, or hosted weights; the old Google Cloud Storage weight URLs return 404.
