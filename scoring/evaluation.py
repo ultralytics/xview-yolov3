@@ -11,7 +11,7 @@ def safe_divide(numerator, denominator):
 
 
 def compute_statistics_given_rectangle_matches(groundtruth_rects_matched, rects_matched):
-    """Computes the staticstics given the groundtruth_rects and rects matches.
+    """Computes the statistics given the groundtruth_rects and rects matches.
 
     Args:
         image_id: the image_id referring to the image to be evaluated.
